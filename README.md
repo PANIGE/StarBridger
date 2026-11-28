@@ -2,6 +2,13 @@
 [![Linter](https://github.com/PANIGE/StarBridger/actions/workflows/linter.yml/badge.svg)](https://github.com/OWNER/StarBridger/actions/workflows/linter.yml)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
+[![NuGet](https://img.shields.io/nuget/vpre/StarBridger.SDK?logo=nuget&label=NuGet.org)](https://www.nuget.org/packages/StarBridger.SDK)
+[![NuGet Downloads](https://img.shields.io/nuget/dt/StarBridger.SDK?logo=nuget&label=Downloads)](https://www.nuget.org/packages/StarBridger.SDK)
+
+[![GitHub Packages](https://img.shields.io/badge/GitHub%20Packages-StarBridger.SDK-24292f?logo=github)](https://github.com/PANIGE/StarBridger/packages)
+
+
+
 # StarBridger
 
 **An open-source companion bridge for Star Citizen telemetry.**
