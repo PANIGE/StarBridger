@@ -67,13 +67,13 @@ public sealed class StarBridgerShell
     if (!result.Success)
       throw new ShellCommandException(result.Error ?? "Failed to extract telemetry frame.");
 
-    return result.GetData<string>().FirstOrDefault() 
+    return result.GetData<string>().FirstOrDefault()
       ?? throw new ShellCommandException("Telemetry extraction succeeded but returned no file path.");
   }
 
-  public ShellCommandExecution ExecuteAsync(Command command,CancellationToken cancellationToken = default)
+  public ShellCommandExecution ExecuteAsync(Command command, CancellationToken cancellationToken = default)
   {
-    return new ShellCommandExecution(command, _client.ExecuteShellAsync(command, cancellationToken)); 
+    return new ShellCommandExecution(command, _client.ExecuteShellAsync(command, cancellationToken));
   }
 
   private async Task ExecuteCheckedAsync(Command command, CancellationToken cancellationToken)

@@ -96,7 +96,7 @@ public partial class MainForm : Form
         WorkingDirectory = AppContext.BaseDirectory,
         UseShellExecute = false,
         CreateNoWindow = true
-      }) 
+      })
         ?? throw new InvalidOperationException("Could not launch the Host process.");
 
       SetStatus("Starting Host...", Colors.Orange, null);
@@ -136,7 +136,7 @@ public partial class MainForm : Form
         FileName = shellPath,
         WorkingDirectory = AppContext.BaseDirectory,
         UseShellExecute = true
-      }) 
+      })
         ?? throw new InvalidOperationException("Could not launch the Shell process.");
     }
     catch (Exception ex)
@@ -170,7 +170,7 @@ public partial class MainForm : Form
     {
       SetStatus("Host stopped", Colors.Red, false);
     }
-    catch (Exception ex)
+    catch (Exception)
     {
       SetStatus("Host status error", Colors.Orange, null);
     }

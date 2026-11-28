@@ -20,10 +20,13 @@ public sealed class TelemetryContext
   internal Intents Intents { get; set; }
   private readonly IStarBridgerConnection _connexion;
 
-  public ActorTelemetry? Actor { get => 
-      Intents.HasFlag(Intents.Actor) ? field 
-      : throw new IntentException($"Current Connection doesn't has {nameof(Intents.Actor)} Intents therefore can't access {nameof(TelemetryContext)}.{nameof(Actor)}"); 
-    internal set; }
+  public ActorTelemetry? Actor
+  {
+    get =>
+      Intents.HasFlag(Intents.Actor) ? field
+      : throw new IntentException($"Current Connection doesn't has {nameof(Intents.Actor)} Intents therefore can't access {nameof(TelemetryContext)}.{nameof(Actor)}");
+    internal set;
+  }
 
   public VehicleTelemetry? Vehicle
   {
@@ -68,8 +71,8 @@ public sealed class TelemetryContext
     JToken token = packet.Payload switch
     {
       JToken t => t,
-      string s when Guid.TryParse(s, out _) => new JValue(s), 
-      string s => JToken.Parse(s),                          
+      string s when Guid.TryParse(s, out _) => new JValue(s),
+      string s => JToken.Parse(s),
       _ => throw new NotImplementedException(),
     };
 
@@ -130,7 +133,7 @@ public sealed class TelemetryContext
         Command setIntents = new()
         {
           CommandText = "ipc.intents.set",
-          Arguments = [new Argument("id", identity.ToString()), new Argument("intents", ((ulong)Intents).ToString())]
+          Arguments = [new Argument("id", identity.ToString()), new Argument("intents", ((ulong) Intents).ToString())]
         };
 
         await ExecuteCheckedAsync(setIntents, cancellationToken);

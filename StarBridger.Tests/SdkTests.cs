@@ -96,7 +96,7 @@ public sealed class SdkTests
       intents => Assert.Equal("ipc.intents.set", intents.CommandText));
     Assert.Equal(identity.ToString(), connection.Commands[0].Arguments[0].Value);
     Assert.Equal("1.0.0", connection.Commands[0].Arguments[1].Value);
-    Assert.Equal(((ulong)(Intents.Actor | Intents.Vehicle)).ToString(), connection.Commands[1].Arguments[1].Value);
+    Assert.Equal(((ulong) (Intents.Actor | Intents.Vehicle)).ToString(), connection.Commands[1].Arguments[1].Value);
   }
 
   [Fact]

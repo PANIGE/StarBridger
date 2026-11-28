@@ -15,7 +15,7 @@ internal class LocalStarBridgerConnection : IStarBridgerConnection
 {
   public bool IsConnected { get; private set; } = false;
 
-  public Guid? SessionId { get;  set; } = null;
+  public Guid? SessionId { get; set; } = null;
 
   public event Func<Packet, CancellationToken, Task>? MainBusReceived;
 
@@ -65,7 +65,7 @@ internal class LocalStarBridgerConnection : IStarBridgerConnection
 
     while ((line = await reader.ReadLineAsync(cancellationToken)) is not null)
     {
-      Packet packet = JsonConvert.DeserializeObject<Packet>(line) 
+      Packet packet = JsonConvert.DeserializeObject<Packet>(line)
         ?? throw new InvalidOperationException("Failed to deserialize packet.");
 
       if (MainBusReceived is { } handler)
@@ -113,8 +113,8 @@ internal class LocalStarBridgerConnection : IStarBridgerConnection
     {
       ShellResponse? response = JsonConvert.DeserializeObject<ShellResponse>(line);
 
-      yield return response is null 
-        ? throw new InvalidOperationException("Invalid Shell response.") 
+      yield return response is null
+        ? throw new InvalidOperationException("Invalid Shell response.")
         : response;
 
       if (response is CompletedShellResponse)

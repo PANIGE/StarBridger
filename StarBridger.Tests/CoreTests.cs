@@ -1,9 +1,9 @@
-using System.Threading.Channels;
 using Microsoft.Extensions.Logging.Abstractions;
 using StarBridger.Contracts.Core.Shell;
 using StarBridger.Contracts.Core.Shell.Definitions;
 using StarBridger.Core.Managers;
 using StarBridger.Core.Services;
+using System.Threading.Channels;
 
 namespace StarBridger.Tests;
 

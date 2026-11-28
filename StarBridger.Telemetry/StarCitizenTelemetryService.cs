@@ -300,7 +300,7 @@ public sealed class StarCitizenTelemetryService : BackgroundService
       {
         if (raw)
           data?.Invoke(null);
-        else 
+        else
           output?.Invoke("No telemetry data available to extract.");
         throw new InvalidOperationException("No telemetry data available to extract.");
       }
@@ -325,7 +325,7 @@ public sealed class StarCitizenTelemetryService : BackgroundService
 
         bool requested = RequestReconnect();
 
-        output?.Invoke(requested? "Star Citizen telemetry reconnection requested." : "No active attempt to restart, or reconnection already requested.");
+        output?.Invoke(requested ? "Star Citizen telemetry reconnection requested." : "No active attempt to restart, or reconnection already requested.");
 
         return Task.CompletedTask;
       });

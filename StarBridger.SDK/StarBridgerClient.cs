@@ -14,18 +14,20 @@ public sealed class StarBridgerClient : IAsyncDisposable
 {
   public bool IsConnected => _starBridgerConnection.IsConnected && _starBridgerConnection.SessionId != null;
 
-  public Intents Intents { get; private set 
+  public Intents Intents
+  {
+    get; private set
     {
       field = value;
       Context?.Intents = value;
-    } 
+    }
   }
 
   public TelemetryContext Context { get; }
 
   public StarBridgerShell Shell { get; }
 
-  private readonly IStarBridgerConnection _starBridgerConnection; 
+  private readonly IStarBridgerConnection _starBridgerConnection;
 
   public StarBridgerClient(StarBridgerClientOptions? options = null)
   {

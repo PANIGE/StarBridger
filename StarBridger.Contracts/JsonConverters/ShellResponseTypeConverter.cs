@@ -46,7 +46,7 @@ internal class ShellResponseTypeConverter : JsonConverter
 
       ShellResponseType.Data => new DataShellResponse
       {
-        Payload =  json["payload"]?.DeepClone() ?? throw new JsonSerializationException("Missing data payload.")
+        Payload = json["payload"]?.DeepClone() ?? throw new JsonSerializationException("Missing data payload.")
       },
 
       _ => throw new JsonSerializationException($"Unsupported ShellResponse type: {type}")

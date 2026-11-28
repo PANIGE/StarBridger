@@ -20,5 +20,5 @@ internal interface IStarBridgerConnection : IAsyncDisposable
   Task DisconnectAsync();
 
   IAsyncEnumerable<ShellResponse> ExecuteShellAsync(Command command, CancellationToken cancellationToken = default);
-  
+
 }
