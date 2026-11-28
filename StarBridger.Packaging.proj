@@ -3,7 +3,6 @@
   <PropertyGroup>
     <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
-    <ProductVersion Condition="'$(ProductVersion)' == ''">1.0.0</ProductVersion>
     <RepoRoot>$(MSBuildThisFileDirectory)</RepoRoot>
     <ArtifactsRoot>$(RepoRoot)artifacts/</ArtifactsRoot>
     <StagingRoot>$(ArtifactsRoot)staging/$(RuntimeIdentifier)/</StagingRoot>

@@ -1,3 +1,10 @@
 using System.Runtime.CompilerServices;
 
-[assembly: InternalsVisibleTo("StarBridger.Tests")]
+[assembly: InternalsVisibleTo(
+  "StarBridger.Tests, PublicKey=" +
+  "002400000480000094000000060200000024000052534131000400000100010095794deae333ec" +
+  "e55a8e540b267a30ecba581ad7c94ca50c56be5b72ef1e3c31968447624268a7fa464e5462d89d" +
+  "97832e8c12a60742690893e78e269fb6dcebd916c7a5e63121d6626015ef0b9a81f575b2de606d" +
+  "9749084f1b884017527ea12d641f8354a25c2a0d7e2605c01fe75129e4a55ac155dd85f824efd9" +
+  "0c8172d5"
+)]
