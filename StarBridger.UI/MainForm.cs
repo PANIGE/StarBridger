@@ -170,7 +170,7 @@ public partial class MainForm : Form
     {
       SetStatus("Host stopped", Colors.Red, false);
     }
-    catch (Exception ex)
+    catch (Exception)
     {
       SetStatus("Host status error", Colors.Orange, null);
     }
