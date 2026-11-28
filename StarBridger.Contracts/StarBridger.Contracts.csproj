@@ -19,7 +19,6 @@
 		<IncludeSymbols>true</IncludeSymbols>
 		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
 		<SignAssembly>True</SignAssembly>
-		<AssemblyOriginatorKeyFile>C:\Users\nicol\source\repos\StarBridger\StarBridger.snk</AssemblyOriginatorKeyFile>
 		<PackageIcon>icon.png</PackageIcon>
 	</PropertyGroup>
 
