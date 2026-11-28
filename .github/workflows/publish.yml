@@ -36,6 +36,7 @@ jobs:
           dotnet-version: |
             8.0.x
             10.0.x
+            11.0.x
 
       - name: Test
         run: dotnet test StarBridger.slnx --configuration Release
@@ -115,3 +116,77 @@ jobs:
             release-assets/StarBridger-win-x64.zip
             release-assets/StarBridger-win-x64.msi
             release-assets/SHA256SUMS.txt
+
+
+  nuget:
+    name: Publish NuGet packages
+    runs-on: ubuntu-24.04
+    needs: [package, release]
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Configure GitHub Packages
+        run: |
+          dotnet nuget add source \
+            "https://nuget.pkg.github.com/PANIGE/index.json" \
+            --name github \
+            --username "${{ github.actor }}" \
+            --password "$GH_TOKEN" \
+            --store-password-in-clear-text
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pack Contracts
+        run: |
+          dotnet pack StarBridger.Contracts/StarBridger.Contracts.csproj \
+            --configuration Release \
+            --output ./nupkg \
+            -p:PackageVersion=${{ needs.package.outputs.version }}
+
+      - name: Pack SDK
+        run: |
+          dotnet pack StarBridger.SDK/StarBridger.SDK.csproj \
+            --configuration Release \
+            --output ./nupkg \
+            -p:PackageVersion=${{ needs.package.outputs.version }}
+
+      - name: Verify NuGet packages
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test -f "./nupkg/StarBridger.Contracts.${{ needs.package.outputs.version }}.nupkg"
+          test -f "./nupkg/StarBridger.SDK.${{ needs.package.outputs.version }}.nupkg"
+
+          echo "Both NuGet packages are ready for publication."
+
+      - name: Publish Contracts
+        run: |
+          dotnet nuget push \
+            "./nupkg/StarBridger.Contracts.*.nupkg" \
+            --source github \
+            --api-key "$GH_TOKEN" \
+            --skip-duplicate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish SDK
+        run: |
+          dotnet nuget push \
+            "./nupkg/StarBridger.SDK.*.nupkg" \
+            --source github \
+            --api-key "$GH_TOKEN" \
+            --skip-duplicate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

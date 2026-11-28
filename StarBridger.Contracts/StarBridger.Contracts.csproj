@@ -6,6 +6,7 @@
 		<Nullable>enable</Nullable>
 
 		<IsPackable>true</IsPackable>
+		<EnablePackageValidation>true</EnablePackageValidation>
 		<PackageId>StarBridger.Contracts</PackageId>
 		<Title>StarBridger Contracts</Title>
 		<Authors>PANIGE; StarBridger contributors</Authors>
