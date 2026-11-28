@@ -1,7 +1,7 @@
 ﻿
 using Google.Protobuf;
-using Game = Sc.Game.Telemetry.V1;
 using System;
+using Game = Sc.Game.Telemetry.V1;
 
 namespace StarBridger.Telemetry.Utils;
 

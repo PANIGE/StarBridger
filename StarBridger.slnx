@@ -38,6 +38,7 @@
   <Folder Name="/Solution Files/">
     <File Path=".editorconfig" />
     <File Path=".gitignore" />
+    <File Path="Directory.Build.props" />
     <File Path="README.md" />
   </Folder>
 

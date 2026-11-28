@@ -7,9 +7,9 @@ namespace StarBridger.UI;
 class Program
 {
   [STAThread]
-  static void Main(string[] args)
+  static void Main()
   {
-    Application app = new Application(Eto.Platform.Detect);
+    Application app = new(Eto.Platform.Detect);
     // Wpf doesn't follow the system light/dark theme unless asked to
     if (app.Platform.IsWpf)
       app.Theme = Themes.System;

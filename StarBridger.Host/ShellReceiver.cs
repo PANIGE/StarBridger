@@ -1,13 +1,13 @@
 ﻿using Microsoft.Extensions.Hosting;
 using StarBridger.Contracts.Core.Shell;
 using StarBridger.Contracts.Core.Shell.Definitions;
+using StarBridger.Contracts.Host;
 using StarBridger.Core.Services;
+using StarBridger.Core.Utils;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
-using StarBridger.Contracts.Host;
-using StarBridger.Core.Utils;
 
 namespace StarBridger.Host;
 
