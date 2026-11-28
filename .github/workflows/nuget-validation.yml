@@ -1,0 +1,165 @@
+name: Validate NuGet packages
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/nuget-validation.yml'
+      - 'Directory.Build.props'
+      - 'Directory.Packages.props'
+      - 'global.json'
+      - 'StarBridger.SDK/**'
+      - 'StarBridger.Contracts/**'
+      - 'StarBridger.snk'
+      - 'Publish-Scripts/Installer/Assets/icon.png'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Pack and consume NuGet
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Resolve package version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(dotnet msbuild StarBridger.SDK/StarBridger.SDK.csproj -getProperty:Version | tr -d '\r' | tail -n 1)"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid package version: $version" >&2
+            exit 1
+          fi
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+          echo "Validating $version"
+
+      - name: Pack Contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet pack StarBridger.Contracts/StarBridger.Contracts.csproj \
+            --configuration Release \
+            --output "$RUNNER_TEMP/nuget-feed" \
+            -p:PackageVersion="${{ steps.version.outputs.value }}" \
+            -p:EnablePackageValidation=true
+
+      - name: Pack SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet pack StarBridger.SDK/StarBridger.SDK.csproj \
+            --configuration Release \
+            --output "$RUNNER_TEMP/nuget-feed" \
+            -p:PackageVersion="${{ steps.version.outputs.value }}" \
+            -p:EnablePackageValidation=true
+
+      - name: Check package content and dependencies
+        shell: bash
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from zipfile import ZipFile
+          import xml.etree.ElementTree as ET
+
+          version = os.environ['PACKAGE_VERSION']
+          folder = Path(os.environ['RUNNER_TEMP']) / 'nuget-feed'
+          for package_id in ('StarBridger.Contracts', 'StarBridger.SDK'):
+              file = folder / f'{package_id}.{version}.nupkg'
+              if not file.is_file():
+                  raise SystemExit(f'Missing {file}')
+              with ZipFile(file) as z:
+                  names = z.namelist()
+                  required = f'lib/net11.0/{package_id}.dll'
+                  if required not in names:
+                      raise SystemExit(f'{file.name}: missing {required}')
+                  if 'README.md' not in names:
+                      raise SystemExit(f'{file.name}: missing README.md')
+                  nuspecs = [x for x in names if x.endswith('.nuspec')]
+                  if len(nuspecs) != 1:
+                      raise SystemExit(f'{file.name}: expected one .nuspec')
+                  root = ET.fromstring(z.read(nuspecs[0]))
+                  meta = root.find('{*}metadata')
+                  if meta is None:
+                      raise SystemExit(f'{file.name}: missing metadata')
+                  def value(tag):
+                      node = meta.find('{*}' + tag)
+                      return node.text if node is not None else None
+                  if value('id') != package_id or value('version') != version:
+                      raise SystemExit(f'{file.name}: wrong ID/version')
+                  if package_id == 'StarBridger.SDK':
+                      dependencies = meta.findall('.//{*}dependency')
+                      contracts = [d for d in dependencies if d.get('id') == 'StarBridger.Contracts']
+                      if len(contracts) != 1 or version not in contracts[0].get('version', ''):
+                          raise SystemExit(f'{file.name}: Contracts dependency/version mismatch')
+              print(f'Validated {file.name}')
+          PY
+
+      - name: Consumer smoke test with isolated NuGet source
+        shell: bash
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          set -euo pipefail
+          consumer="$RUNNER_TEMP/starbridger-consumer"
+          mkdir -p "$consumer"
+          cd "$consumer"
+          export NUGET_PACKAGES="$consumer/package-cache"
+          dotnet new console --framework net11.0 --no-restore
+
+          cat > NuGet.Config <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="local" value="$RUNNER_TEMP/nuget-feed" />
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+            </packageSources>
+          </configuration>
+          EOF
+
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          version = os.environ['PACKAGE_VERSION']
+          project = next(Path('.').glob('*.csproj'))
+          data = project.read_text()
+          data = data.replace('</Project>', f'''  <ItemGroup>
+              <PackageReference Include="StarBridger.SDK" Version="{version}" />
+            </ItemGroup>
+          </Project>''')
+          project.write_text(data)
+          Path('Program.cs').write_text('''using StarBridger.SDK;
+          using StarBridger.Contracts.Enums;
+          Console.WriteLine(typeof(StarBridgerClient).FullName);
+          Console.WriteLine(typeof(Intents).FullName);
+          ''')
+          PY
+
+          dotnet restore --configfile NuGet.Config --no-cache
+          dotnet build --configuration Release --no-restore
+          dotnet run --configuration Release --no-build --no-restore
+
+      - name: Upload packages for inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: validated-nuget-packages
+          path: ${{ runner.temp }}/nuget-feed/*.nupkg
+          if-no-files-found: warn
+          retention-days: 7

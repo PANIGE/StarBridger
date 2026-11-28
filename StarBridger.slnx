@@ -22,6 +22,7 @@
   <Folder Name="/Publish-Scripts/.github/workflows/">
     <File Path=".github/workflows/build.yml" />
     <File Path=".github/workflows/linter.yml" />
+    <File Path=".github/workflows/nuget-validation.yml" />
     <File Path=".github/workflows/publish.yml" />
   </Folder>
   <Folder Name="/Publish-Scripts/Installer/">

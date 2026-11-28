@@ -8,9 +8,8 @@
 
 	<PropertyGroup>
 		<IsPackable>true</IsPackable>
-
+		<EnablePackageValidation>true</EnablePackageValidation>
 		<PackageId>StarBridger.SDK</PackageId>
-		<PackageVersion>0.1.0-preview.1</PackageVersion>
 
 		<Title>StarBridger SDK</Title>
 		<Authors>PANIGE; StarBridger contributors</Authors>
