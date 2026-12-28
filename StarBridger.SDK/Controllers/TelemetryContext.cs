@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using StarBridger.Contracts.Core.Shell;
 using StarBridger.Contracts.Enums;
@@ -6,7 +6,7 @@ using StarBridger.Contracts.IPC.MainBus;
 using StarBridger.Contracts.IPC.Shell;
 using StarBridger.Contracts.Telemetry;
 using StarBridger.Contracts.Telemetry.Game;
-using StarBridger.Contracts.Telemetry.Game.v1;
+using StarBridger.Contracts.Telemetry.Game.v2;
 using StarBridger.SDK.Clients;
 using StarBridger.SDK.Exceptions;
 using System;
@@ -51,6 +51,48 @@ public sealed class TelemetryContext
       : throw new IntentException($"Current Connection doesn't has {nameof(Intents.GameConnection)} Intents therefore can't access {nameof(TelemetryContext)}.{nameof(GameConnection)}");
     internal set;
   }
+
+  public GameTelemetry? Game
+  {
+    get =>
+      Intents.HasFlag(Intents.Game) ? field
+      : throw new IntentException($"Current Connection doesn't has {nameof(Intents.Game)} Intents therefore can't access {nameof(TelemetryContext)}.{nameof(Game)}");
+    internal set;
+  }
+
+  public event Action<GameTelemetry>? GameUpdated;
+
+  public TurretTelemetry? Turret
+  {
+    get =>
+      Intents.HasFlag(Intents.Turret) ? field
+      : throw new IntentException($"Current Connection doesn't has {nameof(Intents.Turret)} Intents therefore can't access {nameof(TelemetryContext)}.{nameof(Turret)}");
+    internal set;
+  }
+
+  public event Action<TurretTelemetry>? TurretUpdated;
+
+  public ForceFeedbackTelemetry? ForceFeedback
+  {
+    get =>
+      Intents.HasFlag(Intents.ForceFeedback) ? field
+      : throw new IntentException($"Current Connection doesn't has {nameof(Intents.ForceFeedback)} Intents therefore can't access {nameof(TelemetryContext)}.{nameof(ForceFeedback)}");
+    internal set;
+  }
+
+  public event Action<ForceFeedbackTelemetry>? ForceFeedbackUpdated;
+
+  public FrameHeaderTelemetry? FrameHeader
+  {
+    get =>
+      Intents.HasFlag(Intents.FrameHeader) ? field
+      : throw new IntentException($"Current Connection doesn't has {nameof(Intents.FrameHeader)} Intents therefore can't access {nameof(TelemetryContext)}.{nameof(FrameHeader)}");
+    internal set;
+  }
+
+  public event Action<FrameHeaderTelemetry>? FrameHeaderUpdated;
+
+  public event Action<GameEventTelemetry>? GameEventReceived;
 
   public event Action<ActorTelemetry>? ActorUpdated;
 
@@ -114,6 +156,48 @@ public sealed class TelemetryContext
           GameConnection = connection;
           GameConnectionUpdated?.Invoke(connection);
         }
+
+        break;
+
+      case Intents.Game:
+        if (DeserializeTelemetry<GameTelemetry>(token) is { } game)
+        {
+          Game = game;
+          GameUpdated?.Invoke(game);
+        }
+
+        break;
+
+      case Intents.Turret:
+        if (DeserializeTelemetry<TurretTelemetry>(token) is { } turret)
+        {
+          Turret = turret;
+          TurretUpdated?.Invoke(turret);
+        }
+
+        break;
+
+      case Intents.ForceFeedback:
+        if (DeserializeTelemetry<ForceFeedbackTelemetry>(token) is { } forceFeedback)
+        {
+          ForceFeedback = forceFeedback;
+          ForceFeedbackUpdated?.Invoke(forceFeedback);
+        }
+
+        break;
+
+      case Intents.FrameHeader:
+        if (DeserializeTelemetry<FrameHeaderTelemetry>(token) is { } frameHeader)
+        {
+          FrameHeader = frameHeader;
+          FrameHeaderUpdated?.Invoke(frameHeader);
+        }
+
+        break;
+
+      case Intents.GameEvents:
+        if (DeserializeTelemetry<GameEventTelemetry>(token) is { } gameEvent)
+          GameEventReceived?.Invoke(gameEvent);
 
         break;
 

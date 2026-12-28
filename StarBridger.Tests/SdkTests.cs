@@ -3,7 +3,7 @@ using StarBridger.Contracts.Core.Shell;
 using StarBridger.Contracts.Enums;
 using StarBridger.Contracts.IPC.MainBus;
 using StarBridger.Contracts.IPC.Shell;
-using StarBridger.Contracts.Telemetry.Game.v1;
+using StarBridger.Contracts.Telemetry.Game.v2;
 using StarBridger.SDK.Clients;
 using StarBridger.SDK.Controllers;
 using StarBridger.SDK.Controllers.Shell;
@@ -95,7 +95,7 @@ public sealed class SdkTests
       version => Assert.Equal("ipc.version.set", version.CommandText),
       intents => Assert.Equal("ipc.intents.set", intents.CommandText));
     Assert.Equal(identity.ToString(), connection.Commands[0].Arguments[0].Value);
-    Assert.Equal("1.0.0", connection.Commands[0].Arguments[1].Value);
+    Assert.Equal("2.0.0", connection.Commands[0].Arguments[1].Value);
     Assert.Equal(((ulong) (Intents.Actor | Intents.Vehicle)).ToString(), connection.Commands[1].Arguments[1].Value);
   }
 

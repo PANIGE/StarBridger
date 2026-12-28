@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -16,5 +16,6 @@ public abstract record VersionnableContract
 
 public abstract record VersionnableContract<T> : VersionnableContract where T : VersionnableContract
 {
+  [JsonIgnore]
   public override Type PreviousVersion => typeof(T);
 }

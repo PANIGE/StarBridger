@@ -1,7 +1,7 @@
-using StarBridger.Contracts.Telemetry.Game.v1;
+using StarBridger.Contracts.Telemetry.Game.v2;
 using System;
 using System.Linq;
-using Game = Sc.Game.Telemetry.V1;
+using Game = Sc.Game.Telemetry.V2;
 
 namespace StarBridger.Telemetry;
 
@@ -11,6 +11,7 @@ internal static class StarCitizenTelemetryMapper
   {
     return new VehicleTelemetry
     {
+      IsPresent = true,
       Name = source.Name,
       ClassName = source.ClassName,
       Manufacturer = source.Manufacturer,
@@ -21,8 +22,9 @@ internal static class StarCitizenTelemetryMapper
       Flight = MapFlight(source.Flight),
       Power = MapPower(source.Power),
       Shields = MapShields(source.Shields),
-      Health = source.Health,
-      MasterMode = MapMasterMode(source.MasterMode)
+      Health = source.HasHealth ? source.Health : null,
+      MasterMode = MapMasterMode(source.MasterMode),
+      QuantumTravel = MapQuantumTravel(source.QuantumTravel)
     };
   }
 
@@ -30,6 +32,7 @@ internal static class StarCitizenTelemetryMapper
   {
     return new ActorTelemetry
     {
+      IsPresent = true,
       Vitals = MapVitals(source.Vitals),
       State = MapActorState(source.State),
       Environment = MapEnvironment(source.Environment)
@@ -40,6 +43,7 @@ internal static class StarCitizenTelemetryMapper
   {
     return new WeaponsTelemetry
     {
+      IsPresent = true,
       Settings = MapWeaponsSettings(source.Settings),
       PresetIndex = source.PresetIndex,
       PresetName = source.PresetName,
@@ -157,10 +161,10 @@ internal static class StarCitizenTelemetryMapper
     {
       Speed = source.Speed,
       HydrogenFuel = source.HydrogenFuel,
-      QuantumFuel = source.QuantumFuel,
+      QuantumFuel = source.HasQuantumFuel ? source.QuantumFuel : null,
       GMeter = MapGauge(source.GMeter),
       Boost = MapBoost(source.Boost),
-      Altitude = NormalizeAltitude(source.Altitude),
+      Altitude = source.HasAltitude ? NormalizeAltitude(source.Altitude) : null,
       RadarAltitude = NormalizeAltitude(source.RadarAltitude),
       VerticalSpeedIndicator = source.VerticalSpeedIndicator,
       AtmosphericDensity = source.AtmosphericDensity,
@@ -244,7 +248,12 @@ internal static class StarCitizenTelemetryMapper
       Locomotion = (ActorLocomotionState) source.Locomotion,
       CrewRole = (ActorCrewRole) source.CrewRole,
       SeatName = source.SeatName,
-      UecBalance = source.UecBalance
+      UecBalance = source.UecBalance,
+      OperatorMode = source.HasOperatorMode ? (ActorOperatorMode) source.OperatorMode : null,
+      Location = MapLocation(source.Location),
+      TrackedContract = MapTrackedContract(source.TrackedContract),
+      CrimeStat = source.CrimeStat,
+      PlayerName = source.PlayerName
     };
   }
 
@@ -270,6 +279,159 @@ internal static class StarCitizenTelemetryMapper
       UseSinglePips = source.UseSinglePips,
       UseFadingPips = source.UseFadingPips,
       GimbalsLocked = source.GimbalsLocked
+    };
+  }
+
+  private static LocationNameTelemetry MapLocationName(Game.LocationName source)
+  {
+    return new()
+    {
+      Id = source.Id,
+      DisplayName = source.DisplayName
+    };
+  }
+
+  private static ActorLocationTelemetry? MapLocation(Game.ActorLocation? source)
+  {
+    return source is null ? null : new ActorLocationTelemetry
+    {
+      Hierarchy = [.. source.Hierarchy.Select(MapLocationName)],
+      Jurisdiction = source.Jurisdiction is { } jurisdiction ? MapLocationName(jurisdiction) : null,
+      ArmisticeZone = source.ArmisticeZone
+    };
+  }
+
+  private static ActorContractTelemetry? MapTrackedContract(Game.ActorContract? source)
+  {
+    return source is null ? null : new ActorContractTelemetry
+    {
+      Revision = source.Revision,
+      Details = source.Details is { } details ? new ActorContractDetailsTelemetry
+      {
+        ContractId = details.ContractId,
+        Title = details.Title,
+        GiverName = details.GiverName,
+        CurrentObjective = details.CurrentObjective is { } objective ?
+          new ActorContractObjectiveTelemetry { Text = objective.Text } : null,
+        ObjectivesCompleted = details.ObjectivesCompleted,
+        ObjectivesTotal = details.ObjectivesTotal,
+        EndsAtUnixMs = details.HasEndsAtUnixMs ? details.EndsAtUnixMs : null
+      } : null
+    };
+  }
+
+  private static VehicleQuantumTravelTelemetry? MapQuantumTravel(Game.VehicleQuantumTravel? source)
+  {
+    return source is null ? null : new VehicleQuantumTravelTelemetry
+    {
+      State = (QuantumTravelState) source.State,
+      SpoolRatio = source.SpoolRatio,
+      CalibrationRatio = source.CalibrationRatio,
+      Destination = source.Destination is { } destination ? MapLocationName(destination) : null,
+      EtaSeconds = source.HasEtaSeconds ? source.EtaSeconds : null,
+      RemainingDistanceM = source.HasRemainingDistanceM ? source.RemainingDistanceM : null
+    };
+  }
+
+  internal static FrameHeaderTelemetry MapHeader(Game.FrameHeader source)
+  {
+    return new()
+    {
+      Sequence = source.Sequence,
+      GameTimeUnixMs = source.GameTimeUnixMs
+    };
+  }
+
+  internal static GameEventTelemetry MapEvent(Game.GameEvent source)
+  {
+    return new()
+    {
+      Type = (GameEventType) source.Type
+    };
+  }
+
+  internal static TurretTelemetry MapTurret(Game.TurretFrame? source)
+  {
+    return new()
+    {
+      IsPresent = source is not null,
+      LightAmplification = source?.LightAmplification ?? false
+    };
+  }
+
+  internal static ForceFeedbackTelemetry MapForceFeedback(Game.ForceFeedbackFrame? source)
+  {
+    return new()
+    {
+      IsPresent = source is not null,
+      Angular = MapAxes(source?.Angular),
+      Linear = MapAxes(source?.Linear),
+      Gunfire = source?.Gunfire ?? 0,
+      StickShaker = source?.StickShaker ?? 0
+    };
+  }
+
+  private static FeedbackAxesTelemetry? MapAxes(Game.FeedbackAxes? source)
+  {
+    return source is null ? null : new FeedbackAxesTelemetry
+    {
+      X = MapAxis(source.X),
+      Y = MapAxis(source.Y),
+      Z = MapAxis(source.Z)
+    };
+  }
+
+  private static AxisFeedbackTelemetry? MapAxis(Game.AxisFeedback? source)
+  {
+    return source is null ? null : new AxisFeedbackTelemetry
+    {
+      Resistance = source.Resistance,
+      Damping = source.Damping
+    };
+  }
+
+  internal static GameTelemetry MapGame(Game.GameFrame? source)
+  {
+    return new()
+    {
+      State = (GameState) (source?.State ?? (Game.GameState) 0),
+      MenuOpen = source?.MenuOpen ?? false,
+      GameMode = source?.GameMode ?? string.Empty,
+      Debug = MapDebug(source?.Debug)
+    };
+  }
+
+  private static GameDebugTelemetry? MapDebug(Game.GameDebugInfo? source)
+  {
+    return source is null ? null : new GameDebugTelemetry
+    {
+      Fps = source.Fps,
+      FrameTimeMs = source.FrameTimeMs,
+      MainThreadMs = source.MainThreadMs,
+      RenderThreadMs = source.RenderThreadMs,
+      GpuMs = source.HasGpuMs ? source.GpuMs : null,
+      Vram = source.Vram is { } memory ? new VideoMemoryTelemetry
+      {
+        UsedMb = memory.UsedMb,
+        BudgetMb = memory.BudgetMb
+      } : null,
+      Network = source.Network is { } network ? new NetworkStatsTelemetry
+      {
+        PingMs = network.PingMs,
+        PacketLossPercent = network.PacketLossPercent,
+        BitsPerSecondIn = network.BitsPerSecondIn,
+        BitsPerSecondOut = network.BitsPerSecondOut
+      } : null,
+      Server = source.Server is { } server ? new ServerPerformanceTelemetry
+      {
+        Fps = server.Fps,
+        MinFrameTimeMs = server.MinFrameTimeMs,
+        MaxFrameTimeMs = server.MaxFrameTimeMs,
+        HitchCount = server.HitchCount
+      } : null,
+      UniverseTimeUnixMs = source.UniverseTimeUnixMs,
+      ShardId = source.HasShardId ? source.ShardId : null,
+      ShardName = source.HasShardName ? source.ShardName : null
     };
   }
 }

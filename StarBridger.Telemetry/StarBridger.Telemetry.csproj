@@ -20,6 +20,7 @@
 
 	<ItemGroup>
 		<Protobuf Include="Protos\v1\star_citizen_telemetry.proto" GrpcServices="Client" />
+		<Protobuf Include="Protos\v2\star_citizen_telemetry.proto" GrpcServices="Client" />
 	</ItemGroup>
 
   <ItemGroup>

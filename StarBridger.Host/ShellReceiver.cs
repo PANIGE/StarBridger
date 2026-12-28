@@ -48,7 +48,7 @@ internal static class ShellReceiver
             }
           ]
         },
-        async (_, output, data, cancellationToken) => SetAuthenticationKey(_, output, configManager, cancellationToken)),
+        (command, output, data, cancellationToken) => SetAuthenticationKey(command, output, configManager, cancellationToken)),
       (new CommandDefinition
         {
           Service = nameof(Host),

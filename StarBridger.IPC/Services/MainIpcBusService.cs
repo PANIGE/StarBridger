@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using StarBridger.Contracts.Core.Shell;
 using StarBridger.Contracts.Core.Shell.Definitions;
@@ -23,6 +23,7 @@ public class MainIpcBusService : BackgroundService
 
   // actions are for unsubscribing
   private readonly Dictionary<Guid, Action> _eventSubscriptions = new();
+  private readonly Dictionary<Intents, (Func<object, Version, object>? Middleware, Version MinimumVersion)> _routes = new();
 
   public MainIpcBusService(ILogger<MainIpcBusService> logger, StarBridgerShell shell)
   {
@@ -114,11 +115,6 @@ public class MainIpcBusService : BackgroundService
     lock (_broadcastLock)
     {
       session.Send(session.PipeID, Contracts.Enums.Intents.Identity, force: true);
-      foreach ((Intents intent, object? value) in States)
-      {
-        session.Send(value, intent);
-      }
-
       _sessions.TryAdd(session.PipeID, session);
     }
 
@@ -141,57 +137,63 @@ public class MainIpcBusService : BackgroundService
     }
   }
 
-  public bool AddEventListener<TEvent>(EventManager<TEvent> eventManager, Intents intents, Func<object, Version, object>? middleware = null) where TEvent : class
+  public bool AddEventListener<TEvent>(EventManager<TEvent> eventManager, Intents intents,
+    Func<object, Version, object>? middleware = null, Version? minimumVersion = null) where TEvent : class
   {
+    lock (_broadcastLock)
+    {
+      if (_routes.ContainsKey(intents))
+        return false;
+
+      _routes.Add(intents, (middleware, minimumVersion ?? Constants.LowestSupportedVersion));
+      try
+      {
+        bool isStateStore = eventManager is StateStore<TEvent>;
+        Guid id = eventManager.Subscribe(eventData =>
+        {
+          lock (_broadcastLock)
+          {
+            if (isStateStore)
+              States[intents] = eventData;
+
+            foreach (IpcSession session in _sessions.Values)
+              SendForSession(session, eventData, intents);
+          }
+        }, MainIpcId);
+
+        _eventSubscriptions.Add(id, () => eventManager.Unsubscribe(id));
+        return true;
+      }
+      catch (Exception ex)
+      {
+        _routes.Remove(intents);
+        _logger.LogError(ex, "Failed to add event listener for {EventType}", typeof(TEvent).Name);
+        return false;
+      }
+    }
+  }
+
+  // The same version gate and projection must be applied to live updates AND cached states.
+  // Caller holds _broadcastLock: version, intents and cached states are consistent.
+  private void SendForSession(IpcSession session, object? value, Intents intent)
+  {
+    if (!session.Available || intent == Intents.None || !session.Intents.HasFlag(intent))
+      return;
+
+    if (!_routes.TryGetValue(intent, out var route) || session.Version < route.MinimumVersion)
+      return;
+
     try
     {
-      bool isStateStore = eventManager is StateStore<TEvent>;
+      object? payload = value;
+      if (value is not null && route.Middleware is not null)
+        payload = route.Middleware(value, session.Version);
 
-      Guid id = eventManager.Subscribe(eventData =>
-      {
-        lock (_broadcastLock)
-        {
-          if (isStateStore)
-          {
-            States[intents] = eventData;
-          }
-
-          foreach (IpcSession session in _sessions.Values)
-          {
-            try
-            {
-              object? payload = eventData;
-              if (middleware is not null)
-              {
-                payload = middleware(eventData, session.Version);
-              }
-
-              session.Send(payload, intents);
-            }
-            catch (Exception ex)
-            {
-              _logger.LogError(
-                ex,
-                "Error sending event {EventType} to session {PipeID}",
-                typeof(TEvent).Name,
-                session.PipeID);
-            }
-          }
-        }
-      }, MainIpcId);
-
-      _eventSubscriptions.Add(id, () => eventManager.Unsubscribe(id));
-
-      return true;
+      session.Send(payload, intent);
     }
     catch (Exception ex)
     {
-      _logger.LogError(
-        ex,
-        "Failed to add event listener for {EventType}",
-        typeof(TEvent).Name);
-
-      return false;
+      _logger.LogError(ex, "Error sending intent {Intent} to session {PipeId}", intent, session.PipeID);
     }
   }
 
@@ -271,7 +273,15 @@ public class MainIpcBusService : BackgroundService
 
     if (_sessions.TryGetValue(pipeId, out IpcSession? session))
     {
-      session.Version = version;
+      lock (_broadcastLock)
+      {
+        if (session.Version != version)
+        {
+          session.Version = version;
+          foreach ((Intents intent, object? value) in States)
+            SendForSession(session, value, intent);
+        }
+      }
       output?.Invoke($"Version for session {pipeId} set to {version}");
     }
     else
@@ -306,7 +316,7 @@ public class MainIpcBusService : BackgroundService
         {
           if ((added & intent) == intent)
           {
-            session.Send(value, intent);
+            SendForSession(session, value, intent);
           }
         }
       }

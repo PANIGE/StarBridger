@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -13,6 +13,10 @@ public enum Intents : ulong
   Actor = 1 << 2,
   Weapons = 1 << 3,
   GameConnection = 1 << 4,
-  // TODO : add intents once telemetry is defined and implemented
+  Game = 1 << 5,
+  GameEvents = 1 << 6,
+  Turret = 1 << 7,
+  ForceFeedback = 1 << 8,
+  FrameHeader = 1 << 9,
   All = ulong.MaxValue
 }

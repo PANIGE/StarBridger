@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.Hosting;
 using Newtonsoft.Json;
+using StarBridger.Contracts.Core.IO;
 using StarBridger.Core.Models;
 using System;
 using System.Collections.Generic;
@@ -20,7 +21,8 @@ public class ConfigurationManager : BackgroundService
   [SupportedOSPlatform("windows")]
   private Configuration LoadProtectedConfigWindows()
   {
-    string filePath = Path.Combine(AppContext.BaseDirectory, FILENAME);
+    Directory.CreateDirectory(Folders.DataDirectory);
+    string filePath = Path.Combine(Folders.DataDirectory, FILENAME);
 
     if (!File.Exists(filePath))
     {
@@ -50,8 +52,8 @@ public class ConfigurationManager : BackgroundService
     byte[] encryptedBytes = ProtectedData.Protect(userData: plainBytes, optionalEntropy: null, scope: SCOPE
     );
 
-    // 4. Write the encrypted bytes to the file next to the executable
-    string filePath = Path.Combine(AppContext.BaseDirectory, FILENAME);
+    Directory.CreateDirectory(Folders.DataDirectory);
+    string filePath = Path.Combine(Folders.DataDirectory, FILENAME);
     File.WriteAllBytes(filePath, encryptedBytes);
   }
 
