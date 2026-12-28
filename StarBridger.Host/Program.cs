@@ -1,15 +1,16 @@
-﻿
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Serilog;
 using StarBridger.Contracts.Enums;
+using StarBridger.Core.Managers;
 using StarBridger.Core.Services;
 using StarBridger.Host;
 using StarBridger.Host.Utils;
 using StarBridger.IPC.Services;
 using StarBridger.Telemetry;
 using StarBridger.Telemetry.Versionning;
+using System.Runtime.Versioning;
 
 internal class Program
 {
@@ -53,7 +54,8 @@ internal class Program
   {
     IHostApplicationLifetime lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
     StarBridgerShell shell = host.Services.GetRequiredService<StarBridgerShell>();
-    ShellReceiver.SetupShell(lifetime, shell);
+    ConfigurationManager configManager = host.Services.GetRequiredService<ConfigurationManager>();
+    ShellReceiver.SetupShell(lifetime, shell, configManager);
   }
 
   private static void ConfigureServices(IServiceCollection services)
@@ -62,6 +64,7 @@ internal class Program
     services.AddSingletonHostedService<MainIpcBusService>();
     services.AddSingletonHostedService<ShellIpcService>();
     services.AddSingletonHostedService<StarCitizenTelemetryService>();
+    services.AddSingletonHostedService<ConfigurationManager>();
   }
 
   private static void ConfigureIpcConnections(IHost host)
