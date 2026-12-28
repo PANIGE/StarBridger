@@ -8,5 +8,5 @@ namespace StarBridger.Core.Models;
 public class Configuration
 {
   [JsonProperty("authenticationKey")]
-  public string? AuthenticationKey { get; internal set; }  
+  public string? AuthenticationKey { get; internal set; }
 }

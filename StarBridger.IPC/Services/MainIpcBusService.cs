@@ -180,7 +180,7 @@ public class MainIpcBusService : BackgroundService
     if (!session.Available || intent == Intents.None || !session.Intents.HasFlag(intent))
       return;
 
-    if (!_routes.TryGetValue(intent, out var route) || session.Version < route.MinimumVersion)
+    if (!_routes.TryGetValue(intent, out (Func<object, Version, object>? Middleware, Version MinimumVersion) route) || session.Version < route.MinimumVersion)
       return;
 
     try
@@ -282,6 +282,7 @@ public class MainIpcBusService : BackgroundService
             SendForSession(session, value, intent);
         }
       }
+
       output?.Invoke($"Version for session {pipeId} set to {version}");
     }
     else

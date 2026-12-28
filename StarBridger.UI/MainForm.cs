@@ -1,7 +1,5 @@
 using Eto.Drawing;
 using Eto.Forms;
-using ShellCommand = StarBridger.Contracts.Core.Shell.Command;
-using ShellArgument = StarBridger.Contracts.Core.Shell.Argument;
 using StarBridger.SDK;
 using StarBridger.SDK.Controllers.Shell;
 using StarBridger.SDK.Exceptions;
@@ -10,6 +8,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using ShellArgument = StarBridger.Contracts.Core.Shell.Argument;
+using ShellCommand = StarBridger.Contracts.Core.Shell.Command;
 
 namespace StarBridger.UI;
 

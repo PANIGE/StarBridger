@@ -1,6 +1,6 @@
+using StarBridger.Contracts.Telemetry.Game;
 using V1 = StarBridger.Contracts.Telemetry.Game.v1;
 using V2 = StarBridger.Contracts.Telemetry.Game.v2;
-using StarBridger.Contracts.Telemetry.Game;
 
 namespace StarBridger.Telemetry.Versionning;
 
