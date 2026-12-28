@@ -2,11 +2,12 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Sc.Game.Telemetry.V1;
 using StarBridger.Contracts.Core.Shell;
 using StarBridger.Contracts.Enums;
-using StarBridger.Contracts.Telemetry.Game.v1;
+using StarBridger.Contracts.Telemetry.Game.v2;
+using StarBridger.Core.Managers;
 using StarBridger.Core.Services;
 using StarBridger.Telemetry;
 using StarBridger.Telemetry.Utils;
-using Game = Sc.Game.Telemetry.V1;
+using Game = Sc.Game.Telemetry.V2;
 
 namespace StarBridger.Tests;
 
@@ -38,7 +39,7 @@ public sealed class TelemetryTests
     Assert.Equal("Test ship", mapped.Name);
     Assert.Equal("Test class", mapped.ClassName);
     Assert.Equal("Test manufacturer", mapped.Manufacturer);
-    Assert.Equal(0.75f, mapped.Health);
+    Assert.Equal<float?>(0.75f, mapped.Health);
     Assert.True(mapped.LightsEnabled);
     Assert.Equal(120.5f, mapped.Flight!.Instruments!.Speed);
     Assert.Null(mapped.Flight.Instruments.Altitude);
@@ -124,7 +125,8 @@ public sealed class TelemetryTests
   public async Task TelemetryServicePublishesInitialStatusAndRegistersShellCommands()
   {
     StarBridgerShell shell = new(NullLogger<StarBridgerShell>.Instance);
-    StarCitizenTelemetryService service = new(NullLogger<StarCitizenTelemetryService>.Instance, shell);
+    ConfigurationManager configuration = new();
+    StarCitizenTelemetryService service = new(NullLogger<StarCitizenTelemetryService>.Instance, shell, configuration);
 
     Assert.Equal(StarCitizenConnectionStatus.Disconnected, service.Connection.State.Status);
     Assert.Contains(shell.GetCommandDefinitions(), definition => definition.CommandText == "telemetry.status");

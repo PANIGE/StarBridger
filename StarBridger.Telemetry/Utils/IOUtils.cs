@@ -1,7 +1,7 @@
 ﻿using Google.Protobuf;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using Sc.Game.Telemetry.V1;
+using Sc.Game.Telemetry.V2;
 using System;
 using System.Collections.Generic;
 using System.Text;

@@ -1,4 +1,4 @@
-﻿
+
 using Newtonsoft.Json;
 using StarBridger.Contracts.Enums;
 using StarBridger.Contracts.IPC.MainBus;
@@ -19,9 +19,9 @@ internal sealed class IpcSession(NamedPipeServerStream pipe, CancellationToken s
 
   public Guid PipeID { get; } = Guid.NewGuid();
 
-  public Version Version { get; set; } = Constants.LatestVersion;
+  public Version Version { get; set; } = Constants.LowestSupportedVersion;
 
-  public Intents Intents { get; set; } = Intents.All;
+  public Intents Intents { get; set; } = Intents.None;
 
   public NamedPipeServerStream Pipe { get; } = pipe;
 

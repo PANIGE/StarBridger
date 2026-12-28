@@ -4,11 +4,11 @@ using Grpc.Net.Client;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json.Linq;
-using Sc.Game.Telemetry.V1;
+using Sc.Game.Telemetry.V2;
 using StarBridger.Contracts.Core.Shell.Definitions;
 using StarBridger.Contracts.Enums;
 using StarBridger.Contracts.Telemetry;
-using StarBridger.Contracts.Telemetry.Game.v1;
+using StarBridger.Contracts.Telemetry.Game.v2;
 using StarBridger.Core.Managers;
 using StarBridger.Core.Services;
 using StarBridger.Core.Utils;
@@ -16,7 +16,7 @@ using StarBridger.Telemetry.Utils;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Game = Sc.Game.Telemetry.V1;
+using Proto = Sc.Game.Telemetry.V2;
 
 namespace StarBridger.Telemetry;
 
@@ -27,6 +27,7 @@ public sealed class StarCitizenTelemetryService : BackgroundService
 
   private readonly ILogger<StarCitizenTelemetryService> _logger;
   private readonly StarBridgerShell _shell;
+  private readonly ConfigurationManager _configManager;
   private readonly Lock _extractLock = new();
   private VehicleFrame? _lastVehicleFrame;
   private ActorFrame? _lastActorFrame;
@@ -43,14 +44,25 @@ public sealed class StarCitizenTelemetryService : BackgroundService
   public StateStore<ActorTelemetry> Actor { get; }
   public StateStore<WeaponsTelemetry> Weapons { get; }
   public StateStore<StarCitizenConnectionInfo> Connection { get; }
+  public StateStore<GameTelemetry> Game { get; }
+  public StateStore<TurretTelemetry> Turret { get; }
+  public StateStore<ForceFeedbackTelemetry> ForceFeedback { get; }
+  public StateStore<FrameHeaderTelemetry> FrameHeader { get; }
+  public EventManager<GameEventTelemetry> GameEvents { get; }
 
-  public StarCitizenTelemetryService(ILogger<StarCitizenTelemetryService> logger, StarBridgerShell shell)
+  public StarCitizenTelemetryService(ILogger<StarCitizenTelemetryService> logger, StarBridgerShell shell, ConfigurationManager configManager)
   {
     _logger = logger;
     _shell = shell;
+    _configManager = configManager;
     Vehicle = new StateStore<VehicleTelemetry>(new VehicleTelemetry(), logger);
     Actor = new StateStore<ActorTelemetry>(new ActorTelemetry(), logger);
     Weapons = new StateStore<WeaponsTelemetry>(new WeaponsTelemetry(), logger);
+    Game = new StateStore<GameTelemetry>(new GameTelemetry(), logger);
+    Turret = new StateStore<TurretTelemetry>(new TurretTelemetry(), logger);
+    ForceFeedback = new StateStore<ForceFeedbackTelemetry>(new ForceFeedbackTelemetry(), logger);
+    FrameHeader = new StateStore<FrameHeaderTelemetry>(new FrameHeaderTelemetry(), logger);
+    GameEvents = new GameEventManager(logger);
     Connection = new StateStore<StarCitizenConnectionInfo>(
       new StarCitizenConnectionInfo
       {
@@ -115,6 +127,10 @@ public sealed class StarCitizenTelemetryService : BackgroundService
 
           PublishConnectionStatus(StarCitizenConnectionStatus.Disconnected, exception.Message);
         }
+        finally
+        {
+          ClearTelemetry();
+        }
 
         if (!attempt.IsCancellationRequested && !stoppingToken.IsCancellationRequested)
         {
@@ -153,6 +169,11 @@ public sealed class StarCitizenTelemetryService : BackgroundService
       Vehicle.StopAsync(),
       Actor.StopAsync(),
       Weapons.StopAsync(),
+      Game.StopAsync(),
+      Turret.StopAsync(),
+      ForceFeedback.StopAsync(),
+      FrameHeader.StopAsync(),
+      GameEvents.StopAsync(),
       Connection.StopAsync());
   }
 
@@ -163,78 +184,135 @@ public sealed class StarCitizenTelemetryService : BackgroundService
   {
     using GrpcChannel channel = GrpcChannel.ForAddress(GRPC_ADDRESS);
 
-    Game.GameTelemetryService.GameTelemetryServiceClient client = new(channel);
+    Proto.GameTelemetryService.GameTelemetryServiceClient client = new(channel);
 
-    using AsyncServerStreamingCall<Game.TelemetryStreamResponse> call = client.TelemetryStream(
-      new Game.TelemetryStreamRequest(),
+    string? passphrase = _configManager.CurrentConfiguration.AuthenticationKey;
+
+    Metadata headers = new()
+    {
+      { "authorization", $"Bearer {passphrase ?? string.Empty}" }
+    };
+
+    using AsyncServerStreamingCall<Proto.TelemetryStreamResponse> call = client.TelemetryStream(
+      new Proto.TelemetryStreamRequest(),
+      headers: headers,
       cancellationToken: cancellationToken);
 
     bool connected = false;
+    ulong? lastSequence = null;
+    Proto.GameFrame? previousGame = null;
+    Proto.TurretFrame? previousTurret = null;
+    Proto.ForceFeedbackFrame? previousForceFeedback = null;
+    Proto.ActorFrame? previousActor = null;
+    Proto.VehicleFrame? previousVehicle = null;
+    Proto.WeaponsFrame? previousWeapons = null;
 
     while (await call.ResponseStream.MoveNext(cancellationToken))
     {
-      if (!connected)
-      {
-        connected = true;
-        _logger.LogInformation("Star Citizen telemetry connected");
-      }
-
-      Game.TelemetryStreamResponse frame = call.ResponseStream.Current;
-
-      Game.VehicleFrame? previousVehicle;
-      Game.ActorFrame? previousActor;
-      Game.WeaponsFrame? previousWeapons;
-
-      lock (_extractLock)
-      {
-        previousVehicle = _lastVehicleFrame;
-        previousActor = _lastActorFrame;
-        previousWeapons = _lastWeaponsFrame;
-
-        _lastVehicleFrame = frame.Vehicle?.Clone();
-        _lastActorFrame = frame.Actor?.Clone();
-        _lastWeaponsFrame = frame.Weapons?.Clone();
-
-        _lastTelemetryAtUtc = DateTimeOffset.UtcNow;
-      }
-
-      if (frame.Vehicle?.State is Game.VehicleState vehicle &&
-          TelemetryComparer.HasVehicleChanged(previousVehicle, frame.Vehicle))
-      {
-        Vehicle.Publish(StarCitizenTelemetryMapper.MapVehicle(vehicle));
-      }
-
-      if (frame.Actor is Game.ActorFrame actor &&
-          TelemetryComparer.HasChanged(previousActor, actor))
-      {
-        Actor.Publish(StarCitizenTelemetryMapper.MapActor(actor));
-      }
-
-      if (frame.Weapons is Game.WeaponsFrame weapons &&
-          TelemetryComparer.HasChanged(previousWeapons, weapons))
-      {
-        Weapons.Publish(StarCitizenTelemetryMapper.MapWeapons(weapons));
-      }
+      Proto.TelemetryStreamResponse frame = call.ResponseStream.Current;
 
       DateTimeOffset now = DateTimeOffset.UtcNow;
       bool firstFrame = !connected;
-
       if (firstFrame)
       {
         connected = true;
         _lastConnectedAtUtc = now;
+        _logger.LogInformation("Star Citizen telemetry connected");
+      }
 
-        _logger.LogInformation(
-          "Star Citizen telemetry connected");
+      // Duplicate sequence numbers must not replay transient events.
+      bool duplicate = frame.Header is { } header && lastSequence == header.Sequence;
+
+      if (!duplicate)
+      {
+        Proto.ActorFrame? actor = ActorContractCache.Merge(previousActor, frame.Actor);
+        Proto.VehicleFrame? vehicle = frame.Vehicle;
+        Proto.WeaponsFrame? weapons = frame.Weapons;
+
+        lock (_extractLock)
+        {
+          _lastVehicleFrame = vehicle?.Clone();
+          _lastActorFrame = actor?.Clone();
+          _lastWeaponsFrame = weapons?.Clone();
+          _lastTelemetryAtUtc = now;
+        }
+
+        if (firstFrame || TelemetryComparer.HasVehicleChanged(previousVehicle, vehicle))
+          Vehicle.Publish(vehicle?.State is { } state ? StarCitizenTelemetryMapper.MapVehicle(state) : new VehicleTelemetry());
+
+        if (firstFrame || TelemetryComparer.HasChanged(previousActor, actor))
+          Actor.Publish(actor is not null ? StarCitizenTelemetryMapper.MapActor(actor) : new ActorTelemetry());
+
+        if (firstFrame || TelemetryComparer.HasChanged(previousWeapons, weapons))
+          Weapons.Publish(weapons is not null ? StarCitizenTelemetryMapper.MapWeapons(weapons) : new WeaponsTelemetry());
+
+        if (firstFrame || TelemetryComparer.HasChanged(previousGame, frame.Game))
+          Game.Publish(StarCitizenTelemetryMapper.MapGame(frame.Game));
+
+        if (firstFrame || TelemetryComparer.HasChanged(previousTurret, frame.Turret))
+          Turret.Publish(StarCitizenTelemetryMapper.MapTurret(frame.Turret));
+
+        if (firstFrame || TelemetryComparer.HasChanged(previousForceFeedback, frame.ForceFeedback))
+          ForceFeedback.Publish(StarCitizenTelemetryMapper.MapForceFeedback(frame.ForceFeedback));
+
+        if (frame.Header is { } currentHeader)
+        {
+          lastSequence = currentHeader.Sequence;
+          FrameHeader.Publish(StarCitizenTelemetryMapper.MapHeader(currentHeader));
+        }
+        else
+        {
+          lastSequence = null;
+        }
+
+        if (frame.Events is { } events)
+          foreach (GameEvent? gameEvent in events.Events)
+            GameEvents.Publish(StarCitizenTelemetryMapper.MapEvent(gameEvent));
+
+        previousVehicle = vehicle?.Clone();
+        previousActor = actor;
+        previousWeapons = weapons?.Clone();
+        previousGame = frame.Game?.Clone();
+        previousTurret = frame.Turret?.Clone();
+        previousForceFeedback = frame.ForceFeedback?.Clone();
       }
 
       if (firstFrame || now - _lastConnectionPublishAtUtc >= TimeSpan.FromSeconds(5))
       {
         _lastConnectionPublishAtUtc = now;
-
         PublishConnectionStatus(StarCitizenConnectionStatus.Connected);
       }
     }
+  }
+
+  private void ClearTelemetry()
+  {
+    lock (_extractLock)
+    {
+      _lastVehicleFrame = null;
+      _lastActorFrame = null;
+      _lastWeaponsFrame = null;
+    }
+
+    // Clear session data, but retain last-frame timestamp for connection diagnostics.
+    if (Vehicle.State.IsPresent)
+      Vehicle.Publish(new VehicleTelemetry());
+    if (Actor.State.IsPresent)
+      Actor.Publish(new ActorTelemetry());
+    if (Weapons.State.IsPresent)
+      Weapons.Publish(new WeaponsTelemetry());
+    if (Game.State != new GameTelemetry())
+      Game.Publish(new GameTelemetry());
+    if (Turret.State.IsPresent)
+      Turret.Publish(new TurretTelemetry());
+    if (ForceFeedback.State.IsPresent)
+      ForceFeedback.Publish(new ForceFeedbackTelemetry());
+    if (FrameHeader.State != new FrameHeaderTelemetry())
+      FrameHeader.Publish(new FrameHeaderTelemetry());
+  }
+
+  private sealed class GameEventManager(ILogger logger) : EventManager<GameEventTelemetry>(logger)
+  {
   }
 
   private void PublishConnectionStatus(StarCitizenConnectionStatus status, string? error = null)

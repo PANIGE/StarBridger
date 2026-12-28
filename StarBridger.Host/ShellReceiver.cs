@@ -2,6 +2,8 @@
 using StarBridger.Contracts.Core.Shell;
 using StarBridger.Contracts.Core.Shell.Definitions;
 using StarBridger.Contracts.Host;
+using StarBridger.Core.Managers;
+using StarBridger.Core.Models;
 using StarBridger.Core.Services;
 using StarBridger.Core.Utils;
 using System;
@@ -14,7 +16,7 @@ namespace StarBridger.Host;
 internal static class ShellReceiver
 {
 
-  internal static void SetupShell(IHostApplicationLifetime lifetime, StarBridgerShell shell)
+  internal static void SetupShell(IHostApplicationLifetime lifetime, StarBridgerShell shell, ConfigurationManager configManager)
   {
     List<(CommandDefinition, StarBridgerShell.CommandHandler)> commands = new()
     {
@@ -36,6 +38,20 @@ internal static class ShellReceiver
       (new CommandDefinition
         {
           Service = nameof(Host),
+          Name = "SetAuthenticationKey",
+          Description = "Sets the authentication key for StarBridger",
+          Arguments = [new ArgumentDefinition
+            {
+              Name = "key",
+              Description = "The new authentication key to set.",
+              IsRequired = true
+            }
+          ]
+        },
+        (command, output, data, cancellationToken) => SetAuthenticationKey(command, output, configManager, cancellationToken)),
+      (new CommandDefinition
+        {
+          Service = nameof(Host),
           Name = "Help",
           Description = "Lists all available commands and their arguments."
         },
@@ -47,6 +63,22 @@ internal static class ShellReceiver
     {
       shell.RegisterCommand(definition, handler);
     }
+  }
+
+  private static async Task SetAuthenticationKey(Command command, Action<string>? output, ConfigurationManager configManager, CancellationToken cancellationToken)
+  {
+    cancellationToken.ThrowIfCancellationRequested();
+    command.Arguments.TryGetValue("key", out string? newKey);
+    if (string.IsNullOrWhiteSpace(newKey))
+    {
+      output?.Invoke("Error: 'key' argument is required.");
+      return;
+    }
+
+    configManager.UpdateAuthenticationKey(newKey);
+
+    output?.Invoke("Authentication key updated successfully.");
+
   }
 
   private static Task GetHelp(Command command, Action<string>? output, Action<object>? data, StarBridgerShell shell, CancellationToken cancellationToken)

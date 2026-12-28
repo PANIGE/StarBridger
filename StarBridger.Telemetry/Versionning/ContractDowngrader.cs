@@ -1,4 +1,4 @@
-﻿using StarBridger.Contracts.Telemetry.Game;
+using StarBridger.Contracts.Telemetry.Game;
 using StarBridger.Core.Utils;
 using System;
 using System.Collections.Generic;
@@ -12,6 +12,7 @@ public class ContractDowngrader(Version targetVersion)
 
   public static VersionnableContract Downgrade(object contract, Version targetVersion)
   {
+    ArgumentNullException.ThrowIfNull(contract);
     if (contract is not VersionnableContract versionnableContract)
     {
       throw new ArgumentException($"Contract of type {contract.GetType().Name} is not a VersionnableContract.");
@@ -23,6 +24,7 @@ public class ContractDowngrader(Version targetVersion)
 
   public VersionnableContract DowngradeContract(VersionnableContract contract, VersionnableContract? original = null)
   {
+    ArgumentNullException.ThrowIfNull(contract);
     if (contract.CurrentVersion <= _targetVersion)
     {
       return contract;
@@ -35,7 +37,7 @@ public class ContractDowngrader(Version targetVersion)
 
     VersionnableContract downgradedContract = DowngradeStep(contract);
 
-    if (downgradedContract.CurrentVersion >= contract.CurrentVersion)
+    if (downgradedContract.GetType() != contract.PreviousVersion || downgradedContract.CurrentVersion >= contract.CurrentVersion)
     {
       throw new InvalidOperationException($"Invalid downgrade from {contract.CurrentVersion} to {downgradedContract.CurrentVersion}.");
     }
@@ -45,6 +47,9 @@ public class ContractDowngrader(Version targetVersion)
 
   private VersionnableContract DowngradeStep(VersionnableContract contract)
   {
-    throw new NotImplementedException();
+    if (contract.CurrentVersion == Constants.Version2)
+      return ContractV2Downgrader.Downgrade(contract);
+
+    throw new InvalidOperationException($"No downgrade registered for {contract.GetType().FullName} ({contract.CurrentVersion}).");
   }
 }
