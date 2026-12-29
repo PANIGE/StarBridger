@@ -26,8 +26,7 @@ public sealed class StarCitizenTelemetryService : BackgroundService
   private const int RETRY_DELAY_MS = 3000;
 
   private readonly ILogger<StarCitizenTelemetryService> _logger;
-  private readonly StarBridgerShell _shell;
-  private readonly ConfigurationManager _configManager;
+  private readonly Func<string> _getApiKey;
   private readonly Lock _extractLock = new();
   private VehicleFrame? _lastVehicleFrame;
   private ActorFrame? _lastActorFrame;
@@ -50,11 +49,10 @@ public sealed class StarCitizenTelemetryService : BackgroundService
   public StateStore<FrameHeaderTelemetry> FrameHeader { get; }
   public EventManager<GameEventTelemetry> GameEvents { get; }
 
-  public StarCitizenTelemetryService(ILogger<StarCitizenTelemetryService> logger, StarBridgerShell shell, ConfigurationManager configManager)
+  public StarCitizenTelemetryService(ILogger<StarCitizenTelemetryService> logger, Func<string> getApiKey)
   {
     _logger = logger;
-    _shell = shell;
-    _configManager = configManager;
+    _getApiKey = getApiKey;
     Vehicle = new StateStore<VehicleTelemetry>(new VehicleTelemetry(), logger);
     Actor = new StateStore<ActorTelemetry>(new ActorTelemetry(), logger);
     Weapons = new StateStore<WeaponsTelemetry>(new WeaponsTelemetry(), logger);
@@ -70,7 +68,6 @@ public sealed class StarCitizenTelemetryService : BackgroundService
         Endpoint = GRPC_ADDRESS
       },
       logger);
-    AddShellCommands();
   }
 
   #region Service Execution
@@ -186,7 +183,7 @@ public sealed class StarCitizenTelemetryService : BackgroundService
 
     Proto.GameTelemetryService.GameTelemetryServiceClient client = new(channel);
 
-    string? passphrase = _configManager.CurrentConfiguration.AuthenticationKey;
+    string passphrase = _getApiKey();
 
     Metadata headers = new()
     {
@@ -332,120 +329,6 @@ public sealed class StarCitizenTelemetryService : BackgroundService
       LastFrameAtUtc = lastFrame,
       LastError = error
     });
-  }
-
-  #endregion
-
-  #region Telemetry Extract
-  private string? CreateExtractJson()
-  {
-    VehicleFrame? vehicle;
-    ActorFrame? actor;
-    WeaponsFrame? weapons;
-    DateTimeOffset? lastReceived;
-
-    lock (_extractLock)
-    {
-      vehicle = _lastVehicleFrame;
-      actor = _lastActorFrame;
-      weapons = _lastWeaponsFrame;
-      lastReceived = _lastTelemetryAtUtc;
-    }
-
-    if (vehicle is null && actor is null && weapons is null)
-    {
-      return null;
-    }
-
-    return IOUtils.WriteExtract(vehicle, actor, weapons, lastReceived);
-  }
-
-  private void AddShellCommands()
-  {
-    CommandDefinition extractCommand = new()
-    {
-      Name = "extract",
-      Service = "telemetry", // won't use nameof because hell of a name it is
-      Description = "Extract the latest telemetry data to a JSON file",
-    };
-
-    _shell.RegisterCommand(extractCommand, (command, output, data, cancellationToken) =>
-    {
-      bool raw = command.Arguments.HasRawFlag();
-      cancellationToken.ThrowIfCancellationRequested();
-      string? filePath = CreateExtractJson();
-      if (filePath is null)
-      {
-        if (raw)
-          data?.Invoke(null);
-        else
-          output?.Invoke("No telemetry data available to extract.");
-        throw new InvalidOperationException("No telemetry data available to extract.");
-      }
-
-      if (raw)
-        data?.Invoke(filePath);
-      else
-        output?.Invoke($"Writing telemetry extract to : {filePath}");
-      return Task.CompletedTask;
-    });
-
-    CommandDefinition reconnectCommand = new()
-    {
-      Service = "telemetry",
-      Name = "reconnect",
-      Description = "Reconnects the Star Citizen telemetry stream."
-    };
-
-    _shell.RegisterCommand(reconnectCommand, (_, output, _, cancellationToken) =>
-      {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        bool requested = RequestReconnect();
-
-        output?.Invoke(requested ? "Star Citizen telemetry reconnection requested." : "No active attempt to restart, or reconnection already requested.");
-
-        return Task.CompletedTask;
-      });
-
-    CommandDefinition statusCommand = new()
-    {
-      Service = "telemetry",
-      Name = "status",
-      Description = "Get the status of the Star Citizen telemetry connection."
-    };
-
-    _shell.RegisterCommand(statusCommand, (_, output, _, cancellationToken) =>
-      {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        StarCitizenConnectionInfo info = Connection.State;
-
-        output?.Invoke($"Status: {info.Status}");
-        output?.Invoke($"Endpoint: {info.Endpoint}");
-        output?.Invoke($"Last Connected At: {info.LastConnectedAtUtc?.ToString("o") ?? "N/A"}");
-        output?.Invoke($"Last Frame Received At: {info.LastFrameAtUtc?.ToString("o") ?? "N/A"}");
-        output?.Invoke($"Last Error: {info.LastError ?? "N/A"}");
-
-        return Task.CompletedTask;
-      });
-
-  }
-
-  private bool RequestReconnect()
-  {
-    lock (_reconnectLock)
-    {
-      if (_activeAttempt is null ||
-          _activeAttempt.IsCancellationRequested)
-      {
-        return false;
-      }
-
-      _activeAttempt.Cancel();
-
-      return true;
-    }
   }
 
   #endregion
